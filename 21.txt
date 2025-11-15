@@ -1,0 +1,104 @@
+21
+Server Program :
+#include <sys/shm.h>
+#include <sys/stat.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <stdio.h>
+#define SIZE 400
+#define DATA_NOT_FILLED -1
+#define DATA_FILLED 0
+#define DATA_READ_CLIENT 1
+typedef struct data {
+ int status;
+ char buff[100];
+} datal;
+int main() {
+ int key, shmid, i = 0;
+ char ch;
+ datal *shm_ptr;
+ key = ftok(".", 'A');
+ if (key == -1) {
+ perror("ftok");
+ exit(1);
+ }
+ shmid = shmget(key, SIZE, IPC_CREAT | 0666);
+ if (shmid < 0) {
+ perror("shmget");
+ exit(1);
+ }
+ printf("Shared memory created with id: %d\n", shmid);
+ shm_ptr = (datal *)shmat(shmid, NULL, 0);
+ if (shm_ptr == (void *)-1) {
+ perror("shmat");
+ exit(1);
+ }
+ shm_ptr->status = DATA_NOT_FILLED;
+ printf("Enter the text ending with '#':\n");
+ i = 0;
+ while ((ch = getchar()) != '#' && i < sizeof(shm_ptr->buff) - 1) {
+ shm_ptr->buff[i++] = ch;
+ }
+ shm_ptr->buff[i] = '\0';
+ shm_ptr->status = DATA_FILLED;
+ printf("Data written to shared memory: %s\n", shm_ptr->buff);
+ while (shm_ptr->status != DATA_READ_CLIENT) {
+ printf("Waiting for client to read the data...\n");
+ sleep(1);
+ }
+ shmdt(shm_ptr);
+ shmctl(shmid, IPC_RMID, 0);
+ printf("Shared memory removed. Server exiting.\n");
+ return 0;
+}
+Client Program :
+#include <sys/shm.h>
+#include <sys/stat.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <stdio.h>
+#define SIZE 400
+#define DATA_NOT_FILLED -1
+#define DATA_FILLED 0
+#define DATA_READ_CLIENT 1
+typedef struct data {
+ int status;
+ char buff[100];
+} datal;
+int main() {
+ int key, shmid;
+ datal *shm_ptr;
+ key = ftok(".", 'A');
+ if (key == -1) {
+ perror("ftok");
+ exit(1);
+ }
+ shmid = shmget(key, SIZE, 0666);
+ if (shmid < 0) {
+ perror("shmget");
+ exit(1);
+ }
+ printf("Shared memory ID found: %d\n", shmid);
+ shm_ptr = (datal *)shmat(shmid, NULL, 0);
+ if (shm_ptr == (void *)-1) {
+ perror("shmat");
+ exit(1);
+ }
+ printf("Shared memory attached successfully.\n");
+ // Only wait if data is not filled yet
+ while (shm_ptr->status == DATA_NOT_FILLED) {
+ printf("Waiting for data to be filled by server...\n");
+ sleep(1);
+ }
+ if (shm_ptr->status == DATA_FILLED) {
+ printf("Data read from shared memory: %s\n", shm_ptr->buff);
+ shm_ptr->status = DATA_READ_CLIENT;
+ } else {
+ printf("Unexpected status value. Exiting.\n");
+ }
+ shmdt(shm_ptr);
+ printf("Client detached shared memory and exiting.\n");
+ return 0;
+}

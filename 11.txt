@@ -1,0 +1,210 @@
+11
+// FCFS
+#include <iostream>
+#include <iomanip>
+using namespace std;
+struct Process {
+ int pid;
+ int at;
+ int bt;
+ int ct;
+ int tat;
+ int wt;
+};
+// Sort by Arrival Time
+void sortByArrival(Process proc[], int n) {
+ for (int i = 0; i < n - 1; i++) {
+ for (int j = i + 1; j < n; j++) {
+ if (proc[i].at > proc[j].at) {
+ Process temp = proc[i];
+ proc[i] = proc[j];
+ proc[j] = temp;
+ }
+ }
+ }
+}
+// Calculate Completion, TAT, WT
+void findTimes(Process proc[], int n) {
+ proc[0].ct = proc[0].at + proc[0].bt;
+ proc[0].tat = proc[0].ct - proc[0].at;
+ proc[0].wt = proc[0].tat - proc[0].bt;
+ for (int i = 1; i < n; i++) {
+ if (proc[i].at > proc[i-1].ct) {
+ proc[i].ct = proc[i].at + proc[i].bt; // CPU idle
+ } else {
+ proc[i].ct = proc[i-1].ct + proc[i].bt;
+ }
+ proc[i].tat = proc[i].ct - proc[i].at;
+ proc[i].wt = proc[i].tat - proc[i].bt;
+ }
+}
+// Square-box style Gantt Chart
+void printGanttChart(Process proc[], int n) {
+ cout << "\nGantt Chart :\n\n";
+ // Top border
+ for (int i = 0; i < n; i++) {
+ cout << "+-----";
+ }
+ cout << "+\n";
+ // Process IDs inside squares
+ for (int i = 0; i < n; i++) {
+ cout << "| P" << setw(2) << proc[i].pid << " ";
+ }
+ cout << "|\n";
+ // Bottom border
+ for (int i = 0; i < n; i++) {
+ cout << "+-----";
+ }
+ cout << "+\n";
+ // Timeline
+ cout << proc[0].at;
+ for (int i = 0; i < n; i++) {
+ cout << setw(6) << proc[i].ct;
+ }
+ cout << endl;
+}
+void findAvgTime(Process proc[], int n) {
+ int total_wt = 0, total_tat = 0;
+ cout << "\nProcesses AT\t BT\t CT\t TAT \t WT\n";
+ for (int i = 0; i < n; i++) {
+ cout << "P" << proc[i].pid << "\t "
+ << proc[i].at << "\t "
+ << proc[i].bt << "\t "
+ << proc[i].ct << "\t "
+ << proc[i].tat << "\t "
+ << proc[i].wt << endl;
+ total_wt += proc[i].wt;
+ total_tat += proc[i].tat;
+ }
+ cout << "\nAverage Waiting Time = " << (float)total_wt / n;
+ cout << "\nAverage Turnaround Time = " << (float)total_tat / n << endl;
+ printGanttChart(proc, n);
+}
+int main() {
+ int n;
+ cout << "Enter the number of processes: ";
+ cin >> n;
+ Process proc[n];
+ for (int i = 0; i < n; i++) {
+ cout << "Enter arrival time and burst time for process " << i + 1 << ": ";
+ cin >> proc[i].at >> proc[i].bt;
+ proc[i].pid = i + 1;
+ }
+ sortByArrival(proc, n);
+ findTimes(proc, n);
+ findAvgTime(proc, n);
+ return 0;
+}
+
+// Priority Non Preemptive
+#include <iostream>
+#include <iomanip>
+#include <algorithm>
+using namespace std;
+struct Process {
+ int pid; // Process ID
+ int at; // Arrival Time
+ int bt; // Burst Time
+ int pr; // Priority (lower number = higher priority)
+ int ct; // Completion Time
+ int tat; // Turnaround Time
+ int wt; // Waiting Time
+ bool done; // Finished or not
+};
+// Slot for Gantt chart
+struct Slot {
+ int pid; // process id (-1 = idle)
+ int start; // start time
+ int end; // end time
+};
+// Find times and build Gantt chart
+int priorityScheduling(Process proc[], int n, Slot slots[]) {
+ int time = 0, completed = 0, k = 0;
+ while (completed < n) {
+ int idx = -1;
+ int bestPr = 999999;
+ // Find highest priority process among arrived & not completed
+ for (int i = 0; i < n; i++) {
+ if (!proc[i].done && proc[i].at <= time) {
+ if (proc[i].pr < bestPr) {
+ bestPr = proc[i].pr;
+idx = i;
+ }
+ else if (proc[i].pr == bestPr && proc[i].at <
+proc[idx].at) {
+ idx = i;
+ }
+ }
+ }
+ if (idx == -1) { // CPU idle
+ slots[k].pid = -1;
+ slots[k].start = time;
+ time++;
+ slots[k].end = time;
+ k++;
+ } else {
+ slots[k].pid = proc[idx].pid;
+ slots[k].start = time;
+ time += proc[idx].bt;
+ proc[idx].ct = time;
+ proc[idx].tat = proc[idx].ct - proc[idx].at;
+ proc[idx].wt = proc[idx].tat - proc[idx].bt;
+ proc[idx].done = true;
+ completed++;
+ slots[k].end = time;
+ k++;
+ }
+ }
+ return k; // number of slots
+}
+// Display process table
+void display(Process proc[], int n) {
+ float total_wt = 0, total_tat = 0;
+ cout << "\nProcesses\tAT\tBT\tPR\tCT\tTAT\tWT\n";
+ for (int i = 0; i < n; i++) {
+ cout << "P" << proc[i].pid << "\t\t"
+ << proc[i].at << "\t" << proc[i].bt << "\t" << proc[i].pr
+<< "\t"
+ << proc[i].ct << "\t" << proc[i].tat << "\t" << proc[i].wt
+<< endl;
+ total_wt += proc[i].wt;
+ total_tat += proc[i].tat;
+ }
+ cout << "\nAverage Waiting Time = " << total_wt / n;
+ cout << "\nAverage Turnaround Time = " << total_tat / n << endl;
+}
+// Print Gantt Chart (square style)
+void printGanttChart(Slot slots[], int k) {
+ cout << "\nGantt Chart (Priority Non-Preemptive):\n\n";
+ for (int i = 0; i < k; i++) cout << "+-----";
+ cout << "+\n";
+ for (int i = 0; i < k; i++) {
+ if (slots[i].pid == -1)
+ cout << "| IDLE";
+ else
+ cout << "| P" << setw(2) << slots[i].pid << " ";
+ }
+ cout << "|\n";
+ for (int i = 0; i < k; i++) cout << "+-----";
+ cout << "+\n";
+ cout << slots[0].start;
+ for (int i = 0; i < k; i++) cout << setw(6) << slots[i].end;
+ cout << endl;
+}
+int main() {
+ int n;
+ cout << "Enter number of processes: ";
+ cin >> n;
+ Process proc[n];
+ for (int i = 0; i < n; i++) {
+ cout << "Enter AT, BT, Priority for Process " << i + 1 << ": ";
+ cin >> proc[i].at >> proc[i].bt >> proc[i].pr;
+ proc[i].pid = i + 1;
+ proc[i].done = false;
+ }
+ Slot slots[200];
+ int k = priorityScheduling(proc, n, slots);
+ display(proc, n);
+ printGanttChart(slots, k);
+ return 0;
+}

@@ -1,0 +1,227 @@
+7
+// FCFS
+#include <iostream>
+#include <iomanip>
+using namespace std;
+struct Process {
+ int pid;
+ int at;
+ int bt;
+ int ct;
+ int tat;
+ int wt;
+};
+// Sort by Arrival Time
+void sortByArrival(Process proc[], int n) {
+ for (int i = 0; i < n - 1; i++) {
+ for (int j = i + 1; j < n; j++) {
+ if (proc[i].at > proc[j].at) {
+ Process temp = proc[i];
+ proc[i] = proc[j];
+ proc[j] = temp;
+ }
+ }
+ }
+}
+// Calculate Completion, TAT, WT
+void findTimes(Process proc[], int n) {
+ proc[0].ct = proc[0].at + proc[0].bt;
+ proc[0].tat = proc[0].ct - proc[0].at;
+ proc[0].wt = proc[0].tat - proc[0].bt;
+ for (int i = 1; i < n; i++) {
+ if (proc[i].at > proc[i-1].ct) {
+ proc[i].ct = proc[i].at + proc[i].bt; // CPU idle
+ } else {
+ proc[i].ct = proc[i-1].ct + proc[i].bt;
+ }
+ proc[i].tat = proc[i].ct - proc[i].at;
+ proc[i].wt = proc[i].tat - proc[i].bt;
+ }
+}
+// Square-box style Gantt Chart
+void printGanttChart(Process proc[], int n) {
+ cout << "\nGantt Chart :\n\n";
+ // Top border
+ for (int i = 0; i < n; i++) {
+ cout << "+-----";
+ }
+ cout << "+\n";
+ // Process IDs inside squares
+ for (int i = 0; i < n; i++) {
+ cout << "| P" << setw(2) << proc[i].pid << " ";
+ }
+ cout << "|\n";
+ // Bottom border
+ for (int i = 0; i < n; i++) {
+ cout << "+-----";
+ }
+ cout << "+\n";
+ // Timeline
+ cout << proc[0].at;
+ for (int i = 0; i < n; i++) {
+ cout << setw(6) << proc[i].ct;
+ }
+ cout << endl;
+}
+void findAvgTime(Process proc[], int n) {
+ int total_wt = 0, total_tat = 0;
+ cout << "\nProcesses AT\t BT\t CT\t TAT \t WT\n";
+ for (int i = 0; i < n; i++) {
+ cout << "P" << proc[i].pid << "\t "
+ << proc[i].at << "\t "
+ << proc[i].bt << "\t "
+ << proc[i].ct << "\t "
+ << proc[i].tat << "\t "
+ << proc[i].wt << endl;
+ total_wt += proc[i].wt;
+ total_tat += proc[i].tat;
+ }
+ cout << "\nAverage Waiting Time = " << (float)total_wt / n;
+ cout << "\nAverage Turnaround Time = " << (float)total_tat / n << endl;
+ printGanttChart(proc, n);
+}
+int main() {
+ int n;
+ cout << "Enter the number of processes: ";
+ cin >> n;
+ Process proc[n];
+ for (int i = 0; i < n; i++) {
+ cout << "Enter arrival time and burst time for process " << i + 1 << ": ";
+ cin >> proc[i].at >> proc[i].bt;
+ proc[i].pid = i + 1;
+ }
+ sortByArrival(proc, n);
+ findTimes(proc, n);
+ findAvgTime(proc, n);
+ return 0;
+}
+// output :
+bvcoew@bvcoew-OptiPlex-3000:~$ g++ fcfs.cpp -o fcfs
+bvcoew@bvcoew-OptiPlex-3000:~$ ./fcfs
+
+// Round Robin :
+#include <iostream>
+#include <queue>
+#include <iomanip>
+using namespace std;
+struct Process {
+ int pid; // Process ID
+ int at; // Arrival Time
+ int bt; // Burst Time
+ int ct; // Completion Time
+ int tat; // Turnaround Time
+ int wt; // Waiting Time
+ int rt; // Remaining Time
+};
+struct Slot {
+ int pid;
+ int start;
+ int end;
+};
+
+
+// Round Robin Scheduling
+int roundRobin(Process proc[], int n, int tq, Slot slots[]) {
+ queue<int> q;
+ int time = 0, completed = 0, k = 0;
+ bool inQueue[n] = {false};
+ for (int i = 0; i < n; i++) proc[i].rt = proc[i].bt;
+ // Start at the first process arrival
+ while (completed < n) {
+ // Push new arrivals
+ for (int i = 0; i < n; i++) {
+ if (!inQueue[i] && proc[i].at <= time && proc[i].rt > 0) {
+ q.push(i);
+ inQueue[i] = true;
+ }
+ }
+ if (q.empty()) { // CPU idle
+ slots[k].pid = -1;
+ slots[k].start = time;
+ time++;
+ slots[k].end = time;
+ k++;
+ continue;
+ }
+ int idx = q.front();
+ q.pop();
+ slots[k].pid = proc[idx].pid;
+ slots[k].start = time;
+ int execTime = min(tq, proc[idx].rt);
+ proc[idx].rt -= execTime;
+ time += execTime;
+ slots[k].end = time;
+ // Push new arrivals during execution
+ for (int i = 0; i < n; i++) {
+ if (!inQueue[i] && proc[i].at <= time && proc[i].rt > 0) {
+ q.push(i);
+ inQueue[i] = true;
+ }
+ }
+ if (proc[idx].rt > 0) {
+ q.push(idx); // put back in queue
+ } else {
+ proc[idx].ct = time;
+ proc[idx].tat = proc[idx].ct - proc[idx].at;
+ proc[idx].wt = proc[idx].tat - proc[idx].bt;
+ completed++;
+ }
+ // Merge same consecutive slots
+ if (k > 0 && slots[k].pid == slots[k-1].pid) {
+ slots[k-1].end = slots[k].end;
+ k--;
+ }
+ k++;
+ }
+ return k; // number of slots
+}
+// Display Process Table
+void display(Process proc[], int n) {
+ float total_wt = 0, total_tat = 0;
+ cout << "\nProcesses\tAT\tBT\tCT\tTAT\tWT\n";
+ for (int i = 0; i < n; i++) {
+ cout << "P" << proc[i].pid << "\t\t"
+ << proc[i].at << "\t" << proc[i].bt << "\t"
+ << proc[i].ct << "\t" << proc[i].tat << "\t" << proc[i].wt
+<< endl;
+ total_wt += proc[i].wt;
+ total_tat += proc[i].tat;
+ }
+ cout << "\nAverage Waiting Time = " << total_wt / n;
+ cout << "\nAverage Turnaround Time = " << total_tat / n << endl;
+}
+// Print Gantt Chart
+void printGanttChart(Slot slots[], int k) {
+ cout << "\nGantt Chart (Round Robin):\n\n";
+ for (int i = 0; i < k; i++) cout << "+-----";
+ cout << "+\n";
+ for (int i = 0; i < k; i++) {
+ if (slots[i].pid == -1) cout << "| IDLE";
+ else cout << "| P" << setw(2) << slots[i].pid << " ";
+ }
+ cout << "|\n";
+ for (int i = 0; i < k; i++) cout << "+-----";
+ cout << "+\n";
+ cout << slots[0].start;
+ for (int i = 0; i < k; i++) cout << setw(6) << slots[i].end;
+ cout << endl;
+}
+int main() {
+ int n, tq;
+ cout << "Enter number of processes: ";
+ cin >> n;
+ Process proc[n];
+ for (int i = 0; i < n; i++) {
+ cout << "Enter AT, BT for Process " << i+1 << ": ";
+ cin >> proc[i].at >> proc[i].bt;
+ proc[i].pid = i+1;
+ }
+ cout << "Enter Time Quantum: ";
+ cin >> tq;
+ Slot slots[500];
+ int k = roundRobin(proc, n, tq, slots);
+ display(proc, n);
+ printGanttChart(slots, k);
+ return 0;
+}
+
